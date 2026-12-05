@@ -1,53 +1,57 @@
 #!/usr/bin/env python3
-"""The Excuse You Blurt Out After Wiping Production — make.fun entry.
+"""make.fun entry: The Excuse You Blurt Out After Wiping Production.
 
-Writes one funny single-line excuse to /output/entry.txt
-(or $MAKEFUN_OUTPUT_DIR/entry.txt). Deterministic, stdlib only, no network.
+The line below is the whole entry: the excuse a developer blurts out one
+second after deleting the production database. This script writes it to
+entry.txt in the output directory, exactly as written, every single run.
+Python standard library only; no network access, and nothing read from
+outside this repository.
 """
 
 import os
 import shutil
 import sys
 
-EXCUSE = (
+EXCUSE_TEXT = (
     "I ran it on staging first \u2014 worked great \u2014 so I ran it on "
     "staging again. That one was production."
 )
 
 
-def clear_output_dir(path: str) -> None:
-    """Remove only the CONTENTS of the output dir, never the dir itself.
+def wipe_contents(folder):
+    """Clear every entry inside `folder` without removing `folder` itself.
 
-    The grader may run with a root-owned output dir inside a sticky parent,
-    where deleting the dir itself fails with EPERM.
+    The grader can run this with a root-owned output directory sitting in
+    a sticky parent, where deleting the directory itself is refused, so
+    only the things inside it are removed. A symlink is unlinked rather
+    than followed; anything that is neither a plain file nor a directory
+    is unlinked too.
     """
-    os.makedirs(path, exist_ok=True)
-    for name in os.listdir(path):
-        target = os.path.join(path, name)
-        if os.path.islink(target) or os.path.isfile(target):
-            os.unlink(target)
-        elif os.path.isdir(target):
-            shutil.rmtree(target)
+    os.makedirs(folder, exist_ok=True)
+    for name in os.listdir(folder):
+        item = os.path.join(folder, name)
+        if os.path.islink(item):
+            os.unlink(item)
+        elif os.path.isdir(item):
+            shutil.rmtree(item)
         else:
-            os.unlink(target)
+            os.unlink(item)
 
 
-def main() -> int:
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    clear_output_dir(out_dir)
-    entry_path = os.path.join(out_dir, "entry.txt")
-    data = EXCUSE.encode("utf-8")
-    with open(entry_path, "wb") as fh:
-        fh.write(data)
-    # Read back and verify: the file must hold exactly these bytes, no
-    # trailing newline.
-    with open(entry_path, "rb") as fh:
-        written = fh.read()
-    if written != data:
-        print("entry.txt verification failed", file=sys.stderr)
+def run():
+    destination = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    wipe_contents(destination)
+    payload = EXCUSE_TEXT.encode("utf-8")
+    target = os.path.join(destination, "entry.txt")
+    with open(target, "wb") as handle:
+        handle.write(payload)
+    with open(target, "rb") as handle:
+        saved = handle.read()
+    if saved != payload:
+        sys.stderr.write("entry.txt does not hold the excuse\n")
         return 1
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(run())
